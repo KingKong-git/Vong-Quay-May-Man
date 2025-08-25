@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Vòng quay may mắn — 8 giải (tỉ lệ %)</title>
+<style>
+:root{
+  --primary:#0ea5e9;
+  --accent:#ef4444;
+  --bg:#f3f8ff;
+  --text:#0f172a;
+  --ring:#0ea5e9;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text)}
+header{display:flex;gap:10px;align-items:center;justify-content:space-between;background:linear-gradient(90deg,#0284c7,#0ea5e9);color:#fff;padding:12px 16px;box-shadow:0 6px 20px rgba(2,8,23,.18)}
+header .title{font-weight:900;letter-spacing:.3px}
+header .tabs{display:flex;gap:8px}
+.btn{cursor:pointer;border:1px solid rgba(255,255,255,.12);background:transparent;padding:10px 14px;border-radius:10px;font-weight:800;color:#002744}
+.btn.secondary{background:#fff;color:#0f172a;border:0}
+.container{padding:12px;max-width:1100px;margin:0 auto}
+.hidden{display:none}
+
+/* Player: make wheel as large as possible */
+.stage{display:flex;flex-direction:column;align-items:center;gap:12px;padding-bottom:20px}
+.wheel-wrap{position:relative;display:flex;align-items:center;justify-content:center}
+#wheelFrame{
+  position:relative;border-radius:50%;border:10px solid var(--ring);
+  width:min(94vmin,820px);height:min(94vmin,820px);overflow:hidden;background:#fff;
+}
+#wheelImage{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:rotate(0deg);will-change:transform}
+/* refined triangle pointer: short, tasteful */
+.center-pointer{
+  position:absolute;left:50%;top:50%;
+  transform:translate(-50%,-50%) rotate(0deg);
+  width:0;height:0;
+  border-left:12px solid transparent;
+  border-right:12px solid transparent;
+  border-bottom: min(8vmin,64px) solid var(--accent);
+  z-index:3;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.25));
+}
+.center-badge{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:120px;height:120px;border-radius:50%;background:var(--primary);
+  display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:18px;border:6px solid #fff;box-shadow:0 6px 18px rgba(14,165,233,.35);z-index:4
+}
+
+/* form layout */
+.form-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+input[type="text"],input[type="tel"],input[type="email"],input[type="password"],select{padding:12px;border:1px solid #dbe7f5;border-radius:12px;font-size:16px;min-width:220px}
+
+/* Admin cards */
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;box-shadow:0 6px 18px rgba(2,8,23,.06);margin-bottom:12px}
+.card .hd{padding:12px;border-bottom:1px solid #eef2f7;font-weight:800}
+.card .bd{padding:12px}
+
+/* tables */
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid #e5e7eb;padding:8px;text-align:left}
+th{background:#f8fbff;font-size:12px;color:#334155;text-transform:uppercase;letter-spacing:.4px}
+
+/** button variants */
+.btn.filled{background:var(--primary);color:#fff;border:0;box-shadow:0 2px 6px rgba(14,165,233,.35)}
+
+/* Arrow indicator */
+#arrow {
+  position: absolute;
+  bottom: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 20px solid transparent;
+  border-right: 20px solid transparent;
+  border-bottom: 50px solid silver; /* hướng lên */
+  z-index: 20;
+}
+.wheel { position: relative; display:inline-block; }
+
+/* modal */
+.backdrop{position:fixed;inset:0;background:rgba(15,23,42,.5);display:none;align-items:center;justify-content:center;padding:12px;z-index:20}
+.backdrop.open{display:flex}
+.modal{background:#fff;border-radius:12px;max-width:420px;width:100%;box-shadow:0 26px 56px rgba(2,8,23,.35)}
+.modal .hd{padding:12px;border-bottom:1px solid #eef2f7;font-weight:800}
+.modal .bd{padding:12px;text-align:center}
+.modal .ft{padding:8px;display:flex;justify-content:flex-end;gap:8px}
+
+/* confetti canvas */
+#fx{position:fixed;inset:0;pointer-events:none;z-index:15}
+
+.small-muted{color:#64748b;font-size:13px}
+.note{font-size:13px;color:#475569;margin-top:6px}
+
+/* responsive tweaks for small screens */
+@media (max-width:640px){
+  .center-badge{width:96px;height:96px;font-size:16px}
+  input[type="text"],input[type="tel"],input[type="email"]{min-width:140px;font-size:15px}
+}
+</style>
+</head>
+<body>
+  <header>
+    <div class="title">🎉 Vòng quay may mắn</div>
+    <div class="tabs">
+      <button id="btnPlayer" class="btn">Khách chơi</button>
+      <button id="btnAdmin" class="btn">Admin</button>
+    </div>
+  </header>
+
+  <!-- Player tab -->
+  <div class="container" id="tabPlayer">
+    <div class="stage">
+      <div class="wheel-wrap">
+        <div id="wheelFrame" role="img" aria-label="Vòng quay may mắn">
+          <div class="center-pointer" aria-hidden="true"></div>
+          <img id="wheelImage"><div id="arrow"></div> alt="wheel">
+          <div class="center-badge" id="badgeSpin">QUAY</div>
+        </div>
+      </div>
+
+      <div class="form-row" id="playerForm">
+        <input id="name" type="text" placeholder="Họ và tên *">
+        <input id="phone" type="tel" placeholder="Số điện thoại *">
+        <input id="email" type="email" placeholder="Email *">
+        <input id="company" type="text" placeholder="Công ty *">
+      </div>
+
+      <div class="form-row">
+        <button id="btnSpin" class="btn secondary">Quay</button>
+        
+      </div>
+      <div class="note">Ghi chú: Tất cả trường trên là bắt buộc.</div>
+    <button id="btnToggleHistory" class="btn">Xem lịch sử</button>
+    <div class="card" id="simpleHistoryCard" style="display:none">
+      <div class="hd">Lịch sử quay gần đây</div>
+      <div class="bd">
+        <table id="tblSimpleHistory">
+          <thead><tr><th>Tên</th><th>Thời gian</th><th>Phần thưởng</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    </div>
+  </div>
+
+  <!-- Admin tab -->
+  <div class="container hidden" id="tabAdmin">
+    <div class="card">
+      <div class="hd">Hình ảnh & Màu sắc</div>
+      <div class="bd">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+          <label style="display:inline-flex;align-items:center;gap:8px;padding:8px;border-radius:10px;background:#f8fbff">Ảnh vòng quay <input id="wheelImg" type="file" accept="image/*"></label>
+          <label style="display:inline-flex;align-items:center;gap:8px;padding:8px;border-radius:10px;background:#f8fbff">Ảnh nền <input id="bgImg" type="file" accept="image/*"></label>
+          <label style="display:inline-flex;align-items:center;gap:8px;padding:8px;border-radius:10px;background:#f8fbff">Viền <input id="ringColor" type="color" value="#0ea5e9"></label>
+          <label style="display:inline-flex;align-items:center;gap:8px;padding:8px;border-radius:10px;background:#f8fbff">Kim <input id="pointerColor" type="color" value="#ef4444"></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="hd">Phần thưởng (8 ô) — Tổng % phải = 100</div>
+      <div class="bd">
+        <table id="tblRewards">
+          <thead><tr><th>#</th><th>Tên phần thưởng</th><th style="width:160px">Tỉ lệ (%)</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+          <button id="btnSavePrizes" class="btn">Lưu phần thưởng</button>
+          <div class="small-muted">Lưu ý: nhập số thực được (ví dụ 12.5).</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="hd">Bảo mật Admin</div>
+      <div class="bd">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input id="adminOld" type="password" placeholder="Mật khẩu hiện tại" style="min-width:200px">
+          <input id="adminNew" type="password" placeholder="Mật khẩu mới" style="min-width:200px">
+          <button id="btnChangePass" class="btn">Đổi mật khẩu</button>
+        </div>
+        <div class="small-muted" style="margin-top:8px">Mật khẩu mặc định: <strong>admin123</strong></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="hd">Lịch sử quay</div>
+      <div class="bd">
+        <table id="tblHistory">
+          <thead><tr><th>STT</th><th>Họ tên</th><th>SĐT</th><th>Email</th><th>Công ty</th><th>Phần thưởng</th><th>%</th><th>Thời gian</th><th>Xóa</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+          <button id="btnExportCSV" class="btn">Xuất CSV</button>
+          <button id="btnClearAll" class="btn" style="background:#ef4444;color:#fff">Xóa toàn bộ lịch sử</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- result modal -->
+  <div class="backdrop" id="dlg"><div class="modal"><div class="hd">Kết quả</div><div class="bd"><div class="small-muted">Bạn đã trúng:</div><div id="dlgPrize" style="font-size:20px;font-weight:800;margin:8px 0"></div><div id="dlgPlayer" class="small-muted"></div></div><div class="ft"><button id="dlgClose" class="btn filled">Đóng</button></div></div></div>
+
+  <canvas id="fx"></canvas>
+
+<script>
+/* Utilities */
+const $ = (s,root=document)=>root.querySelector(s);
+const $$ = (s,root=document)=>Array.from(root.querySelectorAll(s));
+const LS = {
+  prizes: 'lw_prizes_v3', spins: 'lw_spins_v3',
+  wheelImg:'lw_wheelImg', pageBg:'lw_pageBg', ring:'lw_ring', pointer:'lw_pointer', bg:'lw_bg', rot:'lw_rot', adminPass:'lw_adminPass'
+};
+function loadJSON(k,fb){ try{const v=localStorage.getItem(k); return v?JSON.parse(v):fb;}catch{return fb;} }
+function saveJSON(k,v){ localStorage.setItem(k,JSON.stringify(v)); }
+function nowStr(){ const d=new Date(), p=n=>String(n).padStart(2,'0'); return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; }
+
+/* Admin gate */
+function getAdminPass(){ return localStorage.getItem(LS.adminPass) || 'admin123'; }
+function openAdminGate(){ const inp = prompt('Nhập mật khẩu Admin:'); if(inp===null) return false; if(inp===getAdminPass()) return true; alert('Sai mật khẩu'); return false; }
+
+/* Prizes default */
+function ensurePrizes(){
+  let p = loadJSON(LS.prizes, null);
+  if(!p || !Array.isArray(p) || p.length!==8){
+    p = Array.from({length:8}, (_,i)=>({label:`Phần thưởng ${i+1}`, weight:12.5}));
+    saveJSON(LS.prizes,p);
+  }
+  return p;
+}
+function getPrizes(){ return ensurePrizes(); }
+function setPrizes(arr){
+  if(!Array.isArray(arr) || arr.length!==8){ alert('Phải có đúng 8 giải'); return false; }
+  const total = arr.reduce((s,x)=>s + Number(x.weight||0), 0);
+  if(Math.abs(total-100) > 0.0001){ alert('Tổng % phải bằng 100. Tổng hiện tại = '+ total.toFixed(3)); return false; }
+  saveJSON(LS.prizes, arr.map(x=>({label:String(x.label||''), weight: Number(x.weight)||0})));
+  return true;
+}
+
+/* History */
+function getSpins(){ return loadJSON(LS.spins, []); }
+function addSpin(row){ const arr=getSpins(); const id=(arr.at(-1)?.id||0)+1; arr.push({...row, id}); saveJSON(LS.spins, arr); return id; }
+function delSpin(id){ saveJSON(LS.spins, getSpins().filter(x=>x.id!==id)); }
+function clearAll(){ localStorage.removeItem(LS.spins); loadHistory(); }
+
+/* Styles/images */
+function persistStyle(){
+  const ring = localStorage.getItem(LS.ring); if(ring) document.documentElement.style.setProperty('--ring', ring);
+  const pointer = localStorage.getItem(LS.pointer); if(pointer) document.documentElement.style.setProperty('--accent', pointer);
+  const bg = localStorage.getItem(LS.bg); if(bg) document.documentElement.style.setProperty('--bg', bg);
+  const w = localStorage.getItem(LS.wheelImg); if(w) $('#wheelImage').src = w;
+  const pbg = localStorage.getItem(LS.pageBg); if(pbg) document.body.style.backgroundImage = `url(${pbg})`;
+  const rot = parseFloat(localStorage.getItem(LS.rot) || "0"); if(!isNaN(rot)){ rotation = rot; $('#wheelImage').style.transform = `rotate(${rot}deg)`; }
+}
+
+/* Admin UI rendering */
+function renderRewardsTable(){
+  const list = getPrizes();
+  const tb = $('#tblRewards tbody'); tb.innerHTML='';
+  list.forEach((it, idx)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${idx+1}</td>
+      <td><input type="text" data-idx="${idx}" data-key="label" value="${(it.label||'').replace(/"/g,'&quot;')}"></td>
+      <td><input type="number" data-idx="${idx}" data-key="weight" min="0" max="100" step="0.1" value="${Number(it.weight).toString()}"> %</td>`;
+    tb.appendChild(tr);
+  });
+}
+function saveRewardsFromUI(){
+  const inputs = $$('#tblRewards tbody input');
+  const next = getPrizes();
+  inputs.forEach(inp=>{
+    const i = Number(inp.getAttribute('data-idx')); const k = inp.getAttribute('data-key');
+    next[i][k] = k==='weight' ? Number(inp.value||0) : String(inp.value||'');
+  });
+  if(setPrizes(next)){ alert('Đã lưu phần thưởng'); renderRewardsTable(); }
+}
+
+/* Weighted selection */
+function weightedIndex(weights){
+  const total = weights.reduce((s,w)=>s+Number(w||0),0);
+  if(total <= 0) return Math.floor(Math.random()*weights.length);
+  const r = Math.random()*total;
+  let acc = 0;
+  for(let i=0;i<weights.length;i++){ acc += Number(weights[i])||0; if(r < acc) return i; }
+  return weights.length-1;
+}
+
+/* Spin animation (pointer at 12 o'clock) */
+let rotation = 0;
+function animateToIndex(targetIdx, total){
+  const per = 360 / total;
+  // cộng thêm 180° để chuẩn ở 6h thay vì 12h
+  const degTarget = (360 - ((targetIdx + 0.5) * per) + 180) % 360;
+  const from = rotation;
+  let toBase = Math.floor(rotation/360)*360 + degTarget;
+  if(toBase <= rotation) toBase += 360;
+  const to = toBase + 6*360;
+  const anim = $('#wheelImage').animate(
+    [{transform:`rotate(${from}deg)`},{transform:`rotate(${to}deg)`}],
+    {duration:5200, easing:'cubic-bezier(0.12,0.24,0.05,1)'}
+  );
+  return anim.finished.then(()=>{
+    rotation = to;
+    localStorage.setItem(LS.rot, String(rotation));
+    $('#wheelImage').style.transform = `rotate(${rotation}deg)`;
+  });
+}
+
+
+/* Confetti: light-weight canvas particles */
+const FX = ((()=>{
+  const canvas = $('#fx'); const ctx = canvas.getContext('2d');
+  let W=0,H=0, parts=[], running=false, raf=null, timer=null;
+  function resize(){ W=canvas.width=innerWidth; H=canvas.height=innerHeight; }
+  addEventListener('resize', resize); resize();
+  function spawn(n=160){
+    for(let i=0;i<n;i++) parts.push({x: Math.random()*W, y: -10-Math.random()*H*0.3, r:4+Math.random()*6, vx:-2+Math.random()*4, vy:2+Math.random()*3, a:Math.random()*Math.PI*2, va:-0.1+Math.random()*0.2, color:`hsl(${Math.random()*360}deg,85%,60%)`});
+  }
+  function clear(){ ctx.clearRect(0,0,W,H); }
+  function tick(){
+    clear();
+    for(let i=0;i<parts.length;i++){
+      const p=parts[i]; p.x+=p.vx; p.y+=p.vy; p.vy+=0.03; p.a+=p.va;
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.a); ctx.fillStyle=p.color; ctx.fillRect(-p.r*0.6,-p.r*0.6,p.r*1.2,p.r*1.2); ctx.restore();
+    }
+    parts=parts.filter(p=>p.y < H+30);
+    if(running) raf=requestAnimationFrame(tick);
+  }
+  function stop(){
+    running=false;
+    if(timer){ clearTimeout(timer); timer=null; }
+    cancelAnimationFrame(raf);
+    parts=[];
+    clear();
+  }
+  function burst(){
+    // Always start fresh for a new spin
+    stop();
+    spawn(200);
+    running=true;
+    tick();
+    timer=setTimeout(stop, 2500);
+  }
+  return { burst, stop };
+})());
+/* Player flow */
+function validateForm(){
+  const name=$('#name').value.trim(); const phone=$('#phone').value.trim(); const email=$('#email').value.trim(); const company=$('#company').value.trim();
+  if(!name||!phone||!email||!company){ alert('Vui lòng nhập đầy đủ Họ tên, SĐT, Email, Công ty.'); return null; }
+  return {name,phone,email,company};
+}
+async function spin(){
+  const info = validateForm(); if(!info) return;
+  $('#btnSpin').disabled = true; $('#badgeSpin').style.pointerEvents='none';
+  try{
+    const prizes = getPrizes();
+    const idx = weightedIndex(prizes.map(p=>p.weight));
+    await animateToIndex(idx, 8);
+    const label = prizes[idx].label;
+    $('#dlgPrize').textContent = label; $('#dlgPlayer').textContent = `Người quay: ${info.name}`;
+    $('#dlg').classList.add('open');
+    FX.burst();
+    addSpin({ ...info, prize_label: label, prize_index: idx, percent: prizes[idx].weight, created_at: nowStr() });
+    loadHistory();
+  renderSimpleHistory();
+    renderSimpleHistory();
+  }catch(e){ console.error(e); alert('Lỗi khi quay'); }
+  finally{ $('#btnSpin').disabled=false; $('#badgeSpin').style.pointerEvents='auto'; }
+}
+
+/* History UI */
+function loadHistory(){
+  const rows = getSpins(); const tb = $('#tblHistory tbody'); tb.innerHTML='';
+  rows.slice().reverse().forEach((h,iRev)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>${rows.length - iRev}</td><td>${h.name||''}</td><td>${h.phone||''}</td><td>${h.email||''}</td><td>${h.company||''}</td><td>${h.prize_label}</td><td>${h.percent||''}</td><td>${h.created_at}</td><td><button class="btn" data-del="${h.id}">❌</button></td>`;
+    tb.appendChild(tr);
+  });
+  $$('#tblHistory [data-del]').forEach(btn=>btn.onclick = ()=>{ delSpin(Number(btn.getAttribute('data-del'))); loadHistory(); });
+  renderSimpleHistory();
+}
+
+
+/* Simple Player History */
+function renderSimpleHistory(limit=10){
+  const rows = getSpins();
+  const tb = $('#tblSimpleHistory tbody');
+  if(!tb) return;
+  tb.innerHTML='';
+  rows.slice(-limit).reverse().forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>${r.name||''}</td><td>${r.created_at||''}</td><td>${r.prize_label||''}</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+
+/* Toggle simple history */
+const btnHist = $('#btnToggleHistory');
+if(btnHist){
+  btnHist.addEventListener('click', ()=>{
+    const card = $('#simpleHistoryCard');
+    if(card.style.display==='none'){ card.style.display='block'; btnHist.textContent='Ẩn lịch sử'; }
+    else { card.style.display='none'; btnHist.textContent='Xem lịch sử'; }
+  });
+}
+
+/* CSV export */
+function exportCSV(){
+  const rows = getSpins(); const header='STT,Họ tên,SĐT,Email,Công ty,Phần thưởng,%,Index,Thời gian\n';
+  const csv = header + rows.map(r=>[r.id,r.name,r.phone,r.email,r.company,r.prize_label,r.percent,r.prize_index,r.created_at].map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob(["\ufeff"+csv],{type:'text/csv;charset=utf-8;'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='lich_su_quay.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+
+/* Events & Init */
+$('#btnPlayer').addEventListener('click', ()=>{ $('#tabPlayer').classList.remove('hidden'); $('#tabAdmin').classList.add('hidden'); });
+$('#btnAdmin').addEventListener('click', ()=>{ if(openAdminGate()){ $('#tabPlayer').classList.add('hidden'); $('#tabAdmin').classList.remove('hidden'); renderRewardsTable(); loadHistory(); } });
+$('#btnSpin').addEventListener('click', spin); $('#badgeSpin').addEventListener('click', spin);
+const _btnReset = $('#btnReset'); if(_btnReset){ _btnReset.addEventListener('click', ()=>{ rotation = 0; localStorage.setItem(LS.rot, "0"); $('#wheelImage').style.transform='rotate(0deg)'; }); }
+$('#dlgClose').addEventListener('click', ()=>{ 
+  $('#dlg').classList.remove('open'); 
+  FX.stop(); 
+  rotation = 0;
+  localStorage.setItem(LS.rot, "0");
+  $('#wheelImage').style.transform = 'rotate(0deg)';
+});
+$('#btnSavePrizes').addEventListener('click', saveRewardsFromUI);
+$('#btnExportCSV').addEventListener('click', exportCSV);
+$('#btnClearAll').addEventListener('click', ()=>{ if(confirm('Xóa toàn bộ lịch sử?')){ clearAll(); } });
+
+// Upload handlers
+$('#wheelImg').addEventListener('change', e=>{ const f=e.target.files?.[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>{ $('#wheelImage').src=rd.result; localStorage.setItem(LS.wheelImg, rd.result); }; rd.readAsDataURL(f); });
+$('#bgImg').addEventListener('change', e=>{ const f=e.target.files?.[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>{ document.body.style.backgroundImage = `url(${rd.result})`; document.body.style.backgroundSize='cover'; localStorage.setItem(LS.pageBg, rd.result); }; rd.readAsDataURL(f); });
+
+$('#ringColor').addEventListener('input', e=>{ localStorage.setItem(LS.ring, e.target.value); document.documentElement.style.setProperty('--ring', e.target.value); });
+$('#pointerColor').addEventListener('input', e=>{ localStorage.setItem(LS.pointer, e.target.value); document.documentElement.style.setProperty('--accent', e.target.value); });
+
+$('#btnChangePass').addEventListener('click', ()=>{
+  const old = $('#adminOld').value, neo = $('#adminNew').value;
+  if(!neo){ alert('Nhập mật khẩu mới'); return; }
+  if(old !== getAdminPass()){ alert('Mật khẩu hiện tại không đúng'); return; }
+  localStorage.setItem(LS.adminPass, neo); $('#adminOld').value=''; $('#adminNew').value=''; alert('Đã đổi mật khẩu');
+});
+
+// persist UI
+persistStyle();
+(function init(){
+  ensurePrizes();
+  renderRewardsTable();
+  loadHistory();
+  renderSimpleHistory();
+  // load images/colors if present
+  const w = localStorage.getItem(LS.wheelImg); if(w) $('#wheelImage').src = w;
+  const pbg = localStorage.getItem(LS.pageBg); if(pbg) document.body.style.backgroundImage = `url(${pbg})`;
+})();
+
+</script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Vòng quay may mắn — 8 giải (tỉ lệ %)</title>
+<style>
+.toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: #0ea5e9;
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  font-size: 14px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  z-index: 1000;
+}
+.toast.show { opacity: 1; }
+/* giữ nguyên toàn bộ CSS của bạn */
+.toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: #0ea5e9;
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  font-size: 14px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  z-index: 1000;
+}
+.toast.show {
+  opacity: 1;
+}
+</style>
+</head>
+<body>
+  <!-- giữ nguyên toàn bộ phần body + html của bạn -->
+  <div id="toast" class="toast">Đã lưu thay đổi</div>
+
+<script>
+/* giữ nguyên tất cả code JS của bạn */
+
+function showToast(msg="Đã lưu thay đổi"){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 1500);
+}
+
+function renderRewardsTable(){
+  const list = getPrizes();
+  const tb = $('#tblRewards tbody'); tb.innerHTML='';
+  list.forEach((it, idx)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${idx+1}</td>
+      <td><input type="text" data-idx="${idx}" data-key="label" value="${(it.label||'').replace(/"/g,'&quot;')}"></td>
+      <td><input type="number" data-idx="${idx}" data-key="weight" min="0" max="100" step="0.1" value="${Number(it.weight).toString()}"> %</td>`;
+    tb.appendChild(tr);
+  });
+
+  // 🆕 Thêm auto-save khi thay đổi input
+  $$('#tblRewards tbody input').forEach(inp => {
+    inp.addEventListener('input', ()=>{
+      if(saveRewardsFromUI()){
+        showToast();
+      }
+    });
+  });
+}
+// Hiện thông báo nhỏ khi lưu
+function showToast(msg="Đã lưu thay đổi"){
+  const t = $('#toast');
+  if(!t) return;
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 1500);
+}
+
+// Ghi đè renderRewardsTable với debounce auto-save
+const _renderRewardsTable = renderRewardsTable;
+renderRewardsTable = function(){
+  const list = getPrizes();
+  const tb = $('#tblRewards tbody'); tb.innerHTML='';
+  list.forEach((it, idx)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${idx+1}</td>
+      <td><input type="text" data-idx="${idx}" data-key="label" value="${(it.label||'').replace(/\"/g,'&quot;')}"></td>
+      <td><input type="number" data-idx="${idx}" data-key="weight" min="0" max="100" step="0.1" value="${Number(it.weight).toString()}"> %</td>`;
+    tb.appendChild(tr);
+  });
+
+  let saveTimer = null;
+  $$('#tblRewards tbody input').forEach(inp => {
+    inp.addEventListener('input', ()=>{
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(()=>{
+        if(saveRewardsFromUI()){ showToast(); }
+      }, 500);
+    });
+  });
+}
+
+// Reset vòng quay khi đóng popup
+$('#dlgClose').addEventListener('click', ()=>{
+  $('#dlg').classList.remove('open');
+  FX.stop();
+  rotation = 0;
+  localStorage.setItem(LS.rot, "0");
+  $('#wheelImage').style.transform='rotate(0deg)';
+});
+
+// Resize ảnh trước khi lưu
+function resizeImage(file, callback){
+  const reader = new FileReader();
+  reader.onload = function(e){
+    const img = new Image();
+    img.onload = function(){
+      const canvas = document.createElement('canvas');
+      const maxSize = 1024;
+      let w = img.width, h = img.height;
+      if(w > h && w > maxSize){ h *= maxSize / w; w = maxSize; }
+      else if(h > maxSize){ w *= maxSize / h; h = maxSize; }
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      callback(canvas.toDataURL('image/jpeg', 0.8));
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+$('#wheelImg').addEventListener('change', e=>{
+  const f=e.target.files?.[0]; if(!f) return;
+  resizeImage(f, (dataUrl)=>{
+    $('#wheelImage').src = dataUrl;
+    localStorage.setItem(LS.wheelImg, dataUrl);
+  });
+});
+
+$('#bgImg').addEventListener('change', e=>{
+  const f=e.target.files?.[0]; if(!f) return;
+  resizeImage(f, (dataUrl)=>{
+    document.body.style.backgroundImage = `url(${dataUrl})`;
+    document.body.style.backgroundSize='cover';
+    localStorage.setItem(LS.pageBg, dataUrl);
+  });
+});
+
+<div id="toast" class="toast">Đã lưu thay đổi</div>
+</script>
+</body>
+</html>
